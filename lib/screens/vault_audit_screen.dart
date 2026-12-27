@@ -84,11 +84,17 @@ class _VaultAuditScreenState extends State<VaultAuditScreen> {
         to: _to,
         transactions: _txs,
         vaultAudit: _audit,
-      );
+      ).timeout(const Duration(seconds: 30));
     } catch (e) {
       if (mounted) {
+        final raw = e.toString();
+        final detail = raw.length > 180 ? raw.substring(0, 180) : raw;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(formatArabicError(e)), backgroundColor: AppTheme.coral),
+          SnackBar(
+            duration: const Duration(seconds: 8),
+            content: Text('تعذر تصدير الـPDF: ${formatArabicError(e)}\n$detail'),
+            backgroundColor: AppTheme.coral,
+          ),
         );
       }
     } finally {
