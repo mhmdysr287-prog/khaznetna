@@ -233,7 +233,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 50,
                 child: AppPressableButton(
                   label: 'تأكيد وحفظ',
-                  emoji: '✅',
                   fg: Colors.white,
                   bg: AppTheme.primary,
                   fontSize: 16,
@@ -252,11 +251,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (type == 'deposit') {
                         SoundService.playEda3();
                       } else if (type == 'withdraw') {
-                        SoundService.playSahb();
+                        SoundService.playWithdraw();
                       } else if (type == 'expense') {
-                        SoundService.playMasrafi();
-                      } else if (type == 'return_to_vault') {
-                        SoundService.playBaqi();
+                        SoundService.playExpense();
                       } else {
                         SoundService.playSuccess();
                       }
@@ -339,7 +336,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 48,
                 child: AppPressableButton(
                   label: 'تأكيد التحويل',
-                  emoji: '✅',
                   fg: Colors.white,
                   bg: AppTheme.primary,
                   fontSize: 15,
@@ -350,7 +346,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     try {
                       await VaultService.transferBetweenPockets(
                         toUserId: toId, amount: amt, note: noteCtrl.text.trim());
-                      SoundService.playSalfa();
                       if (ctx.mounted) Navigator.pop(ctx, true);
                     } catch (e) {
                       if (ctx.mounted) {
@@ -517,7 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             height: 42,
                             child: AppPressableButton(
                               label: 'جرد جيبي',
-                              emoji: '📋',
+                              icon: Icons.fact_check_outlined,
                               fg: AppTheme.primary,
                               bg: AppTheme.primarySoft,
                               fontSize: 12.5,
@@ -546,13 +541,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisSpacing: 10,
                     childAspectRatio: 2.05,
                     children: [
-                      _btn('سحب من الخزنة', '💸', AppTheme.honey, AppTheme.honeySoft,
+                      _btn('سحب من الخزنة', Icons.south_rounded, AppTheme.honey, AppTheme.honeySoft,
                           () => _openTxSheet('withdraw', 'سحب من الخزنة لجيبي')),
-                      _btn('تسجيل مصروف', '🧾', AppTheme.coral, AppTheme.coralSoft,
+                      _btn('تسجيل مصروف', Icons.shopping_bag_outlined, AppTheme.coral, AppTheme.coralSoft,
                           () => _openTxSheet('expense', 'تسجيل مصروف من جيبي')),
-                      _btn('إرجاع باقي', '🔄', AppTheme.primary, AppTheme.primarySoft,
+                      _btn('إرجاع باقي', Icons.undo_rounded, AppTheme.primary, AppTheme.primarySoft,
                           () => _openTxSheet('return_to_vault', 'إرجاع باقي للخزنة')),
-                      _btn('تحويل لفرد تاني', '🤝', AppTheme.sky, AppTheme.skySoft,
+                      _btn('تحويل لفرد تاني', Icons.swap_horiz_rounded, AppTheme.sky, AppTheme.skySoft,
                           _openTransferSheet),
                     ],
                   ),
@@ -562,7 +557,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 48,
                     child: AppPressableButton(
                       label: 'مفيش مصاريف النهاردة',
-                      emoji: '🚫',
+                      icon: Icons.check_circle_outline_rounded,
                       fg: AppTheme.primary,
                       bg: AppTheme.primarySoft,
                       fontSize: 13.5,
@@ -576,7 +571,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 50,
                     child: AppPressableButton(
                       label: 'إيداع مبلغ جديد في الخزنة',
-                      emoji: '💵',
+                      icon: Icons.add_circle_outline_rounded,
                       fg: Colors.white,
                       bg: AppTheme.primary,
                       fontSize: 14,
@@ -614,10 +609,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _btn(String label, String emoji, Color fg, Color bg, VoidCallback onTap) {
+  Widget _btn(String label, IconData icon, Color fg, Color bg, VoidCallback onTap) {
     return AppPressableButton(
       label: label,
-      emoji: emoji,
+      icon: icon,
       fg: fg,
       bg: bg,
       fontSize: 12.5,
