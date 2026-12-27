@@ -5,6 +5,7 @@ import 'core/config.dart';
 import 'core/theme.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
 import 'services/notification_service.dart';
 import 'services/sound_service.dart';
 
@@ -24,7 +25,6 @@ class KhaznetnaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = Supabase.instance.client.auth.currentSession;
     return MaterialApp(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
@@ -36,7 +36,7 @@ class KhaznetnaApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: session != null ? const HomeScreen() : const AuthScreen(),
+      home: const SplashScreen(),
     );
   }
 }
