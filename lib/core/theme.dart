@@ -50,6 +50,26 @@ class AppTheme {
           side: const BorderSide(color: border, width: 1),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          elevation: 2,
+          shadowColor: primary.withValues(alpha: 0.35),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          elevation: 2,
+          shadowColor: primary.withValues(alpha: 0.30),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          side: const BorderSide(color: border),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surfaceSoft,
@@ -67,6 +87,87 @@ class AppTheme {
         ),
         labelStyle: const TextStyle(color: textMuted),
         hintStyle: const TextStyle(color: textMuted),
+      ),
+    );
+  }
+}
+
+
+/// زرار 3D خفيف: تدرّج بسيط + ظل + إحساس بالضغط، وإيموجي حقيقي على يمين النص
+class AppPressableButton extends StatefulWidget {
+  const AppPressableButton({
+    super.key,
+    required this.label,
+    required this.emoji,
+    required this.fg,
+    required this.bg,
+    required this.onTap,
+    this.height,
+    this.fontSize = 12.5,
+  });
+
+  final String label;
+  final String emoji;
+  final Color fg;
+  final Color bg;
+  final VoidCallback onTap;
+  final double? height;
+  final double fontSize;
+
+  @override
+  State<AppPressableButton> createState() => _AppPressableButtonState();
+}
+
+class _AppPressableButtonState extends State<AppPressableButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _down = true),
+      onTapUp: (_) => setState(() => _down = false),
+      onTapCancel: () => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 90),
+        curve: Curves.easeOut,
+        height: widget.height,
+        transform: Matrix4.translationValues(0, _down ? 2 : 0, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.alphaBlend(Colors.white.withValues(alpha: 0.18), widget.bg),
+              Color.alphaBlend(Colors.black.withValues(alpha: 0.06), widget.bg),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: widget.fg.withValues(alpha: 0.28)),
+          boxShadow: _down
+              ? const []
+              : [
+                  BoxShadow(
+                    color: widget.fg.withValues(alpha: 0.20),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+        ),
+        child: Center(
+          child: Text(
+            '${widget.emoji} ${widget.label}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                color: widget.fg,
+                fontWeight: FontWeight.w800,
+                fontSize: widget.fontSize),
+          ),
+        ),
       ),
     );
   }
