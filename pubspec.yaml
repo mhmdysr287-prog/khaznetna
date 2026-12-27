@@ -1,5 +1,5 @@
 name: khaznetna
-description: خزنتنا - نظام عائلي لإدارة السيولة المنزلية والجرد المفصل
+description: Khaznetna family treasury app
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -13,7 +13,7 @@ dependencies:
     sdk: flutter
   supabase_flutter: ^2.8.4
   google_fonts: ^6.2.1
- intl: ^0.20.3
+  intl: ^0.20.3
   fl_chart: ^0.70.2
   local_auth: ^2.3.0
   sensors_plus: ^6.1.1
