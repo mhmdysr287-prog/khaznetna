@@ -5,8 +5,10 @@ import 'package:intl/intl.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import '../core/theme.dart';
 
+/// كارت الخزنة الدافي ثلاثي الأبعاد: يميل مع حركة اليد + عملات ذهبية هادية + مؤشر المتاح بعد الالتزامات
 class Vault3DWidget extends StatefulWidget {
   final double balance;
+  final double reservedAmount;
   final double referenceMax;
   final int pulseTrigger;
   final bool isAdmin;
@@ -14,6 +16,7 @@ class Vault3DWidget extends StatefulWidget {
   const Vault3DWidget({
     super.key,
     required this.balance,
+    this.reservedAmount = 0,
     this.referenceMax = 10000,
     this.pulseTrigger = 0,
     this.isAdmin = false,
@@ -28,26 +31,20 @@ class _Vault3DWidgetState extends State<Vault3DWidget>
   double _rotX = 0;
   double _rotY = 0;
   StreamSubscription<GyroscopeEvent>? _gyroSub;
-  late AnimationController _dialCtrl;
   late AnimationController _coinCtrl;
 
   @override
   void initState() {
     super.initState();
-    _dialCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
     _coinCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
+      duration: const Duration(milliseconds: 950),
     );
-
     _gyroSub = gyroscopeEventStream().listen((event) {
       if (!mounted) return;
       setState(() {
-        _rotY = (_rotY * 0.9 + (event.y * 0.04)).clamp(-0.22, 0.22);
-        _rotX = (_rotX * 0.9 + (event.x * 0.03)).clamp(-0.18, 0.18);
+        _rotY = (_rotY * 0.9 + (event.y * 0.035)).clamp(-0.18, 0.18);
+        _rotX = (_rotX * 0.9 + (event.x * 0.025)).clamp(-0.14, 0.14);
       });
     }, onError: (_) {});
   }
@@ -56,7 +53,6 @@ class _Vault3DWidgetState extends State<Vault3DWidget>
   void didUpdateWidget(covariant Vault3DWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.pulseTrigger != oldWidget.pulseTrigger) {
-      _dialCtrl.forward(from: 0);
       _coinCtrl.forward(from: 0);
     }
   }
@@ -64,15 +60,8 @@ class _Vault3DWidgetState extends State<Vault3DWidget>
   @override
   void dispose() {
     _gyroSub?.cancel();
-    _dialCtrl.dispose();
     _coinCtrl.dispose();
     super.dispose();
-  }
-
-  Color _accentForRatio(double ratio) {
-    if (ratio >= 0.5) return AppTheme.primary;
-    if (ratio >= 0.2) return AppTheme.gold;
-    return AppTheme.danger;
   }
 
   @override
@@ -81,35 +70,29 @@ class _Vault3DWidgetState extends State<Vault3DWidget>
             ? 0.0
             : (widget.balance / widget.referenceMax))
         .clamp(0.0, 1.0);
-    final accent = _accentForRatio(ratio);
+    final accent = ratio >= 0.45
+        ? AppTheme.primary
+        : (ratio >= 0.2 ? AppTheme.honey : AppTheme.coral);
+    final freeCash = (widget.balance - widget.reservedAmount).clamp(0, double.infinity);
     final fmt = NumberFormat('#,##0.##', 'en_US');
 
     return GestureDetector(
       onPanUpdate: (d) {
         setState(() {
-          _rotY = (_rotY + d.delta.dx * 0.005).clamp(-0.35, 0.35);
-          _rotX = (_rotX - d.delta.dy * 0.005).clamp(-0.28, 0.28);
+          _rotY = (_rotY + d.delta.dx * 0.004).clamp(-0.28, 0.28);
+          _rotX = (_rotX - d.delta.dy * 0.004).clamp(-0.22, 0.22);
         });
       },
-      onPanEnd: (_) {
-        setState(() {
-          _rotX = 0;
-          _rotY = 0;
-        });
-      },
-      child: TweenAnimationBuilder<double>(
-        duration: const Duration(milliseconds: 220),
-        tween: Tween(begin: 0, end: 1),
-        builder: (context, _, child) {
-          return Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0014)
-              ..rotateX(_rotX)
-              ..rotateY(_rotY),
-            child: child,
-          );
-        },
+      onPanEnd: (_) => setState(() {
+        _rotX = 0;
+        _rotY = 0;
+      }),
+      child: Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.0012)
+          ..rotateX(_rotX)
+          ..rotateY(_rotY),
         child: Stack(
           alignment: Alignment.center,
           clipBehavior: Clip.none,
@@ -120,28 +103,26 @@ class _Vault3DWidgetState extends State<Vault3DWidget>
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(28),
                 gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
                   colors: [
-                    const Color(0xFF1E293B),
-                    const Color(0xFF0F172A),
-                    accent.withValues(alpha: 0.22),
+                    Colors.white,
+                    ratio >= 0.45
+                        ? const Color(0xFFE9F5EC)
+                        : (ratio >= 0.2
+                            ? const Color(0xFFFFF6E3)
+                            : const Color(0xFFFDECE9)),
                   ],
                 ),
                 border: Border.all(
-                  color: accent.withValues(alpha: 0.55),
+                  color: accent.withValues(alpha: 0.35),
                   width: 1.5,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: accent.withValues(alpha: 0.28),
-                    blurRadius: 28,
-                    offset: const Offset(0, 14),
-                  ),
-                  const BoxShadow(
-                    color: Colors.black54,
-                    blurRadius: 18,
-                    offset: Offset(0, 8),
+                    color: accent.withValues(alpha: 0.14),
+                    blurRadius: 24,
+                    offset: const Offset(0, 12),
                   ),
                 ],
               ),
@@ -152,108 +133,96 @@ class _Vault3DWidgetState extends State<Vault3DWidget>
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.shield_rounded, color: accent, size: 20),
-                          const SizedBox(width: 8),
-                          Text(
-                            'الخزنة المشتركة',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.asset(
+                              'assets/icon/app_icon.png',
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
                             ),
+                          ),
+                          const SizedBox(width: 10),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'خزنة البيت',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.textMain,
+                                ),
+                              ),
+                              Text(
+                                widget.isAdmin ? 'صلاحية الإدارة الكاملة' : 'رصيد مشترك',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppTheme.textMuted,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.16),
+                          color: accent.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          widget.isAdmin ? 'Admin' : 'مشاهدة فقط',
+                          ratio >= 0.45
+                              ? 'مطمئن'
+                              : (ratio >= 0.2 ? 'متوسط' : 'منخفض'),
                           style: TextStyle(
                             color: accent,
                             fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 18),
-                  // 3D Rotating Vault Dial
-                  AnimatedBuilder(
-                    animation: _dialCtrl,
-                    builder: (_, __) {
-                      return Transform.rotate(
-                        angle: _dialCtrl.value * math.pi * 2,
-                        child: Container(
-                          width: 92,
-                          height: 92,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                const Color(0xFF334155),
-                                const Color(0xFF0F172A),
-                              ],
-                            ),
-                            border: Border.all(
-                              color: accent.withValues(alpha: 0.8),
-                              width: 3,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: 0.35),
-                                blurRadius: 20,
-                              ),
-                            ],
-                          ),
-                          child: Center(
-                            child: Icon(
-                              Icons.lock_open_rounded,
-                              color: AppTheme.gold,
-                              size: 38,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 16),
                   Text(
                     '${fmt.format(widget.balance)} ج.م',
                     style: const TextStyle(
-                      fontSize: 34,
+                      fontSize: 36,
                       fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: 0.5,
+                      color: AppTheme.textMain,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  if (widget.reservedAmount > 0) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'المتاح الحر بعد الفواتير والحصالات: ${fmt.format(freeCash)} ج.م',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: LinearProgressIndicator(
                       value: ratio,
-                      minHeight: 8,
-                      backgroundColor: Colors.white12,
+                      minHeight: 10,
+                      backgroundColor: Colors.black.withValues(alpha: 0.06),
                       valueColor: AlwaysStoppedAnimation<Color>(accent),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'اسحب أو أمِل الموبايل لتدوير الخزنة ثلاثية الأبعاد',
-                    style: TextStyle(
-                      color: AppTheme.textMuted.withValues(alpha: 0.8),
-                      fontSize: 11,
-                    ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'حرّك الموبايل أو اسحب الكارت لتفاعل لطيف مع الخزنة',
+                    style: TextStyle(color: AppTheme.textMuted, fontSize: 11),
                   ),
                 ],
               ),
             ),
-            // Flying Gold Coins Burst Animation
             AnimatedBuilder(
               animation: _coinCtrl,
               builder: (_, __) {
@@ -264,13 +233,13 @@ class _Vault3DWidgetState extends State<Vault3DWidget>
                 return IgnorePointer(
                   child: Stack(
                     alignment: Alignment.center,
-                    children: List.generate(7, (i) {
-                      final angle = (i * (math.pi * 2 / 7)) - math.pi / 2;
-                      final dist = t * 115;
+                    children: List.generate(6, (i) {
+                      final angle = (i * (math.pi * 2 / 6)) - math.pi / 2;
+                      final dist = t * 105;
                       return Transform.translate(
                         offset: Offset(
                           math.cos(angle) * dist,
-                          math.sin(angle) * dist - (t * 25),
+                          math.sin(angle) * dist - (t * 24),
                         ),
                         child: Opacity(
                           opacity: (1 - t).clamp(0.0, 1.0),
@@ -279,13 +248,7 @@ class _Vault3DWidgetState extends State<Vault3DWidget>
                             height: 24,
                             decoration: const BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AppTheme.gold,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.gold,
-                                  blurRadius: 10,
-                                ),
-                              ],
+                              color: AppTheme.honey,
                             ),
                             child: const Center(
                               child: Text(
@@ -293,7 +256,7 @@ class _Vault3DWidgetState extends State<Vault3DWidget>
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w900,
-                                  color: Colors.black,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
