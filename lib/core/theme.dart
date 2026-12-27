@@ -98,21 +98,23 @@ class AppPressableButton extends StatefulWidget {
   const AppPressableButton({
     super.key,
     required this.label,
-    required this.emoji,
+    this.icon,
     required this.fg,
     required this.bg,
     required this.onTap,
     this.height,
     this.fontSize = 12.5,
+    this.iconSize = 20,
   });
 
   final String label;
-  final String emoji;
+  final IconData? icon;
   final Color fg;
   final Color bg;
   final VoidCallback onTap;
   final double? height;
   final double fontSize;
+  final double iconSize;
 
   @override
   State<AppPressableButton> createState() => _AppPressableButtonState();
@@ -156,17 +158,25 @@ class _AppPressableButtonState extends State<AppPressableButton> {
                   ),
                 ],
         ),
-        child: Center(
-          child: Text(
-            '${widget.emoji} ${widget.label}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                color: widget.fg,
-                fontWeight: FontWeight.w800,
-                fontSize: widget.fontSize),
-          ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (widget.icon != null) ...[
+              Icon(widget.icon, color: widget.fg, size: widget.iconSize),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: widget.fg,
+                    fontWeight: FontWeight.w800,
+                    fontSize: widget.fontSize),
+              ),
+            ),
+          ],
         ),
       ),
     );
