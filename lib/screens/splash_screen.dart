@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/barakah_texts.dart';
 import '../core/theme.dart';
+import '../services/sound_service.dart';
 import 'auth_screen.dart';
 import 'home_screen.dart';
 
@@ -44,6 +45,11 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     _ctrl.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 600), () {
+        SoundService.playDuaOpening();
+      });
+    });
     _goNext();
   }
 

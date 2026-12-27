@@ -247,7 +247,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         note: noteCtrl.text.trim(),
                         txDate: pickedDate,
                       );
-                      if (type == 'deposit') { SoundService.playDeposit(); } else if (type == 'withdraw') { SoundService.playWithdraw(); } else if (type == 'expense') { SoundService.playExpense(); } else { SoundService.playSuccess(); }
+                      if (type == 'deposit') {
+                        SoundService.playEda3();
+                      } else if (type == 'withdraw') {
+                        SoundService.playSahb();
+                      } else if (type == 'expense') {
+                        SoundService.playMasrafi();
+                      } else if (type == 'return_to_vault') {
+                        SoundService.playBaqi();
+                      } else {
+                        SoundService.playSuccess();
+                      }
                       if (ctx.mounted) Navigator.pop(ctx, true);
                     } catch (e) {
                       if (ctx.mounted) {
@@ -334,6 +344,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     try {
                       await VaultService.transferBetweenPockets(
                         toUserId: toId, amount: amt, note: noteCtrl.text.trim());
+                      SoundService.playSalfa();
                       if (ctx.mounted) Navigator.pop(ctx, true);
                     } catch (e) {
                       if (ctx.mounted) {
@@ -543,23 +554,21 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.w700)),
                     ),
                   ),
-                  if (isAdmin) ...[
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 50,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: Colors.white,
-                        ),
-                        onPressed: () => _openTxSheet('deposit', 'إيداع راتب للخزنة'),
-                        icon: const Icon(Icons.add_circle_outline_rounded),
-                        label: const Text('إيداع مبلغ جديد في الخزنة',
-                            style: TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
                       ),
+                      onPressed: () => _openTxSheet('deposit', 'إيداع مبلغ جديد في الخزنة'),
+                      icon: const Icon(Icons.add_circle_outline_rounded),
+                      label: const Text('إيداع مبلغ جديد في الخزنة',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
-                  ],
+                  ),
                   const SizedBox(height: 20),
                   const Text('سجل حركاتي الخاصة (سري ومخفي عن الباقين)',
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
