@@ -6,6 +6,7 @@ import 'core/theme.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'services/notification_service.dart';
+import 'services/sound_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +15,7 @@ Future<void> main() async {
     anonKey: AppConfig.supabaseAnonKey,
   );
   await NotificationService.init();
+  await SoundService.init();
   runApp(const KhaznetnaApp());
 }
 
@@ -26,7 +28,7 @@ class KhaznetnaApp extends StatelessWidget {
     return MaterialApp(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
