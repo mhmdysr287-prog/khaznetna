@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -38,8 +42,37 @@ class PdfReportService {
     String? memberName,
     double? memberPocketNow,
   }) async {
-    final fontRegular = await PdfGoogleFonts.cairoRegular();
-    final fontBold = await PdfGoogleFonts.cairoBold();
+    final regData = await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
+    final boldData = await rootBundle.load('assets/fonts/Cairo-Bold.ttf');
+    final bytes = await compute(_buildPdfBytes, <String, dynamic>{
+      'title': title,
+      'from': from.toIso8601String(),
+      'to': to.toIso8601String(),
+      'transactions': transactions,
+      'vaultAudit': vaultAudit,
+      'memberName': memberName,
+      'memberPocketNow': memberPocketNow,
+      'fontRegular': regData.buffer.asUint8List(),
+      'fontBold': boldData.buffer.asUint8List(),
+    });
+    final df = DateFormat('yyyy/MM/dd');
+    final safeName =
+        'khaznetna_${df.format(from).replaceAll('/', '-')}_to_${df.format(to).replaceAll('/', '-')}.pdf';
+    await Printing.sharePdf(bytes: bytes, filename: safeName);
+  }
+}
+
+/// يبني ملف الـPDF في isolate منفصل عشان الواجهة متتعلقش
+Future<Uint8List> _buildPdfBytes(Map<String, dynamic> args) async {
+  final fontRegular = pw.Font.ttf(ByteData.view((args['fontRegular'] as Uint8List).buffer));
+  final fontBold = pw.Font.ttf(ByteData.view((args['fontBold'] as Uint8List).buffer));
+  final title = args['title'] as String;
+  final from = DateTime.parse(args['from'] as String);
+  final to = DateTime.parse(args['to'] as String);
+  final transactions = (args['transactions'] as List).cast<Map<String, dynamic>>();
+  final vaultAudit = args['vaultAudit'] as Map<String, dynamic>?;
+  final memberName = args['memberName'] as String?;
+  final memberPocketNow = args['memberPocketNow'] as double?;
     final df = DateFormat('yyyy/MM/dd');
     final fmt = NumberFormat('#,##0.##', 'en_US');
 
@@ -242,7 +275,7 @@ class PdfReportService {
                         final note = (tx['note'] ?? '').toString().trim();
                         return [
                           (tx['person_name'] ?? '').toString(),
-                          _typeLabel((tx['type'] ?? '').toString()),
+                          PdfReportService._typeLabel((tx['type'] ?? '').toString()),
                           cat,
                           note.isEmpty ? '—' : note,
                           '${fmt.format(tx['amount'] ?? 0)} ج',
@@ -257,8 +290,5 @@ class PdfReportService {
       ),
     );
 
-    final bytes = await doc.save();
-    final safeName = 'khaznetna_${df.format(from).replaceAll('/', '-')}_to_${df.format(to).replaceAll('/', '-')}.pdf';
-    await Printing.sharePdf(bytes: bytes, filename: safeName);
-  }
+  return doc.save();
 }
