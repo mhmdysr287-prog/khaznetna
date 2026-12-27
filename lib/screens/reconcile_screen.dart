@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../core/error_ar.dart';
 import '../core/theme.dart';
+import '../services/sound_service.dart';
 import '../services/vault_service.dart';
 
 class ReconcileScreen extends StatefulWidget {
@@ -16,6 +18,7 @@ class _ReconcileScreenState extends State<ReconcileScreen> {
   final _noteCtrl = TextEditingController(text: 'جرد أسبوعي');
   bool _recordDiff = true;
   bool _saving = false;
+  final List<String> _reasons = ['فكّة / باقي صغير', 'مواصلات سريعة', 'أكل / طلب منسي', 'خطأ عدّ'];
 
   double get _actual => double.tryParse(_actualCtrl.text.trim()) ?? 0;
   double get _diff => widget.expectedPocket - _actual;
@@ -28,12 +31,12 @@ class _ReconcileScreenState extends State<ReconcileScreen> {
         note: _noteCtrl.text.trim(),
         recordDiff: _recordDiff,
       );
-      HapticFeedback.mediumImpact();
+      SoundService.playSuccess();
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.danger),
+        SnackBar(content: Text(formatArabicError(e)), backgroundColor: AppTheme.coral),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -43,32 +46,34 @@ class _ReconcileScreenState extends State<ReconcileScreen> {
   @override
   Widget build(BuildContext context) {
     final diff = _diff;
-    final statusColor = diff == 0
+    final color = diff == 0
         ? AppTheme.primary
-        : (diff > 0 ? AppTheme.danger : AppTheme.gold);
+        : (diff > 0 ? AppTheme.coral : AppTheme.honey);
+    final soft = diff == 0
+        ? AppTheme.primarySoft
+        : (diff > 0 ? AppTheme.coralSoft : AppTheme.honeySoft);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('تصفية وجرد الجيب')),
+      appBar: AppBar(title: const Text('جرد جيبي الشخصي')),
       body: Padding(
         padding: const EdgeInsets.all(20),
-        child: Column(
+        child: ListView(
           children: [
             Card(
+              color: AppTheme.skySoft,
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   children: [
-                    const Text(
-                      'الرصيد المسجل المفروض يكون معاك',
-                      style: TextStyle(color: AppTheme.textMuted),
-                    ),
+                    const Text('المفروض يكون معاك حسب التسجيل',
+                        style: TextStyle(color: AppTheme.textMuted)),
                     const SizedBox(height: 6),
                     Text(
                       '${widget.expectedPocket.toStringAsFixed(2)} ج.م',
                       style: const TextStyle(
-                        fontSize: 28,
+                        fontSize: 30,
                         fontWeight: FontWeight.w900,
-                        color: AppTheme.indigo,
+                        color: AppTheme.sky,
                       ),
                     ),
                   ],
@@ -82,20 +87,31 @@ class _ReconcileScreenState extends State<ReconcileScreen> {
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 labelText: 'كام معاك فعلياً في جيبك دلوقتي؟',
-                prefixIcon: Icon(Icons.payments_rounded),
+                prefixIcon: Icon(Icons.payments_outlined),
               ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: _reasons
+                  .map((r) => ActionChip(
+                        label: Text(r, style: const TextStyle(fontSize: 12)),
+                        onPressed: () => setState(() => _noteCtrl.text = r),
+                      ))
+                  .toList(),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _noteCtrl,
               decoration: const InputDecoration(
-                labelText: 'ملاحظة الجرد',
+                labelText: 'سبب الفرق / ملاحظة الجرد',
                 prefixIcon: Icon(Icons.edit_note_rounded),
               ),
             ),
             const SizedBox(height: 16),
             Card(
-              color: statusColor.withValues(alpha: 0.12),
+              color: soft,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(
@@ -104,19 +120,13 @@ class _ReconcileScreenState extends State<ReconcileScreen> {
                     Text(
                       diff == 0
                           ? 'مظبوط بالملي!'
-                          : (diff > 0 ? 'عجز / مصروف منسي' : 'زيادة في الجيب'),
-                      style: TextStyle(
-                        color: statusColor,
-                        fontWeight: FontWeight.w800,
-                      ),
+                          : (diff > 0 ? 'عجز / منسي' : 'زيادة في الجيب'),
+                      style: TextStyle(color: color, fontWeight: FontWeight.w800),
                     ),
                     Text(
                       '${diff.abs().toStringAsFixed(2)} ج.م',
                       style: TextStyle(
-                        color: statusColor,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
+                          color: color, fontSize: 20, fontWeight: FontWeight.w900),
                     ),
                   ],
                 ),
@@ -127,7 +137,7 @@ class _ReconcileScreenState extends State<ReconcileScreen> {
               onChanged: (v) => setState(() => _recordDiff = v),
               title: const Text('تسوية الفرق تلقائياً كـ "منسي / غير مسجل"'),
             ),
-            const Spacer(),
+            const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
               height: 52,
@@ -135,14 +145,12 @@ class _ReconcileScreenState extends State<ReconcileScreen> {
                 onPressed: _saving ? null : _save,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppTheme.primary,
-                  foregroundColor: Colors.black,
+                  foregroundColor: Colors.white,
                 ),
                 child: _saving
-                    ? const CircularProgressIndicator(color: Colors.black)
-                    : const Text(
-                        'حفظ الجرد وإرسال التقرير للأدمن',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                      ),
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text('حفظ الجرد',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               ),
             ),
           ],

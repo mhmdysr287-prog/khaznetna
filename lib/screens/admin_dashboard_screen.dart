@@ -1,8 +1,10 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../core/error_ar.dart';
 import '../core/theme.dart';
 import '../services/vault_service.dart';
+import 'vault_audit_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final double vaultBalance;
@@ -19,7 +21,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   List<Map<String, dynamic>> _profiles = [];
   List<Map<String, dynamic>> _transactions = [];
   List<Map<String, dynamic>> _reconciliations = [];
-  List<Map<String, dynamic>> _auditLogs = [];
+  List<Map<String, dynamic>> _bills = [];
+  List<Map<String, dynamic>> _buckets = [];
   List<Map<String, dynamic>> _missedYesterday = [];
   String? _selectedUserId;
 
@@ -37,7 +40,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         VaultService.getAllProfiles(),
         VaultService.getAllTransactions(userId: _selectedUserId),
         VaultService.getAllReconciliations(),
-        VaultService.getAuditLogs(),
+        VaultService.getBills(),
+        VaultService.getBuckets(),
         VaultService.getMissedMembers(
             DateTime.now().subtract(const Duration(days: 1))),
       ]);
@@ -46,9 +50,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         _profiles = results[0];
         _transactions = results[1];
         _reconciliations = results[2];
-        _auditLogs = results[3];
-        _missedYesterday = results[4];
+        _bills = results[3];
+        _buckets = results[4];
+        _missedYesterday = results[5];
       });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(formatArabicError(e)), backgroundColor: AppTheme.coral),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -65,40 +76,102 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     return map;
   }
 
-  double _dailyBurnRate() {
-    final now = DateTime.now();
-    final weekAgo = now.subtract(const Duration(days: 7));
-    double spent = 0;
-    for (final tx in _transactions) {
-      if (tx['type'] == 'expense') {
-        final dt = DateTime.tryParse(tx['tx_date']?.toString() ?? '');
-        if (dt != null && !dt.isBefore(weekAgo)) {
-          spent += (tx['amount'] as num).toDouble();
-        }
-      }
-    }
-    return spent / 7.0;
+  Future<void> _addBillDialog() async {
+    final t = TextEditingController();
+    final a = TextEditingController();
+    final d = TextEditingController(text: '1');
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إضافة التزام شهري ثابت'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: t, decoration: const InputDecoration(labelText: 'الاسم (مثال: كهرباء / إنترنت)')),
+            const SizedBox(height: 8),
+            TextField(controller: a, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ (ج.م)')),
+            const SizedBox(height: 8),
+            TextField(controller: d, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'يوم الاستحقاق بالشهر')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () async {
+              final amt = double.tryParse(a.text) ?? 0;
+              if (t.text.trim().isEmpty || amt <= 0) return;
+              await VaultService.addBill(t.text.trim(), amt, int.tryParse(d.text) ?? 1);
+              if (ctx.mounted) Navigator.pop(ctx);
+              _loadAll();
+            },
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addBucketDialog() async {
+    final t = TextEditingController();
+    final target = TextEditingController();
+    final resv = TextEditingController();
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إنشاء حصّالة هدف'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: t, decoration: const InputDecoration(labelText: 'اسم الهدف (مثال: طوارئ / صيانة)')),
+            const SizedBox(height: 8),
+            TextField(controller: target, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ المستهدف')),
+            const SizedBox(height: 8),
+            TextField(controller: resv, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المحجوز حالياً')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: () async {
+              final tg = double.tryParse(target.text) ?? 0;
+              if (t.text.trim().isEmpty || tg <= 0) return;
+              await VaultService.addBucket(t.text.trim(), tg, double.tryParse(resv.text) ?? 0);
+              if (ctx.mounted) Navigator.pop(ctx);
+              _loadAll();
+            },
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat('#,##0.##', 'en_US');
-    final burn = _dailyBurnRate();
-    final daysLeft = burn > 0 ? (widget.vaultBalance / burn).floor() : null;
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text('لوحة الأدمن الشاملة'),
+        title: const Text('لوحة الأدمن'),
+        actions: [
+          IconButton(
+            tooltip: 'جرد الخزنة بالمدة',
+            icon: const Icon(Icons.assessment_outlined, color: AppTheme.primary),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const VaultAuditScreen()),
+            ),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabs,
-          indicatorColor: AppTheme.gold,
-          labelColor: AppTheme.gold,
+          indicatorColor: AppTheme.primary,
+          labelColor: AppTheme.primary,
           unselectedLabelColor: AppTheme.textMuted,
           tabs: const [
             Tab(text: 'الأفراد'),
             Tab(text: 'الحركات'),
             Tab(text: 'الجرد'),
-            Tab(text: 'التعديلات'),
+            Tab(text: 'الفواتير'),
           ],
         ),
       ),
@@ -109,190 +182,106 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               child: TabBarView(
                 controller: _tabs,
                 children: [
-                  _buildMembersTab(fmt, burn, daysLeft),
+                  _buildMembersTab(fmt),
                   _buildTransactionsTab(fmt),
                   _buildReconcileTab(fmt),
-                  _buildAuditTab(),
+                  _buildBillsBucketsTab(fmt),
                 ],
               ),
             ),
     );
   }
 
-  Widget _buildMembersTab(NumberFormat fmt, double burn, int? daysLeft) {
+  Widget _buildMembersTab(NumberFormat fmt) {
     final catMap = _categoryTotals();
     final totalSpent = catMap.values.fold<double>(0, (a, b) => a + b);
-    final colors = [
-      AppTheme.primary,
-      AppTheme.gold,
-      AppTheme.indigo,
-      AppTheme.danger,
-      Colors.cyan,
-      Colors.pinkAccent,
-    ];
+    final colors = [AppTheme.primary, AppTheme.honey, AppTheme.sky, AppTheme.coral, Colors.teal];
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (_missedYesterday.isNotEmpty)
-          Card(
-            color: AppTheme.danger.withValues(alpha: 0.14),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  const Icon(Icons.notifications_active_rounded,
-                      color: AppTheme.danger),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'لم يسجلوا أمس: ${_missedYesterday.map((e) => e['full_name']).join('، ')}',
-                      style: const TextStyle(
-                        color: AppTheme.danger,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        const SizedBox(height: 12),
         Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('معدل الصرف اليومي (آخر 7 أيام)',
-                        style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
-                    Text(
-                      '${fmt.format(burn)} ج.م / يوم',
-                      style: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.w900),
-                    ),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    const Text('توقّع كفاية الخزنة',
-                        style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
-                    Text(
-                      daysLeft == null ? '—' : '$daysLeft يوم تقريباً',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: (daysLeft ?? 30) < 7
-                            ? AppTheme.danger
-                            : AppTheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          color: AppTheme.primarySoft,
+          child: ListTile(
+            leading: const Icon(Icons.inventory_2_outlined, color: AppTheme.primary),
+            title: const Text('فتح جرد الخزنة الشامل (من تاريخ ← إلى تاريخ)',
+                style: TextStyle(fontWeight: FontWeight.w800)),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const VaultAuditScreen()),
             ),
           ),
         ),
+        if (_missedYesterday.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Card(
+            color: AppTheme.coralSoft,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                'لم يسجلوا أمس: ${_missedYesterday.map((e) => e['full_name']).join('، ')}',
+                style: const TextStyle(color: AppTheme.coral, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
-        if (totalSpent > 0) ...[
+        if (totalSpent > 0)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('توزيع المصاريف حسب التصنيف',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 14),
+                  const Text('توزيع المصاريف', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
                   SizedBox(
-                    height: 170,
+                    height: 160,
                     child: PieChart(
                       PieChartData(
                         sections: catMap.entries.toList().asMap().entries.map((e) {
-                          final idx = e.key;
-                          final entry = e.value;
-                          final pct = (entry.value / totalSpent) * 100;
+                          final pct = (e.value.value / totalSpent) * 100;
                           return PieChartSectionData(
-                            value: entry.value,
-                            color: colors[idx % colors.length],
+                            value: e.value.value,
+                            color: colors[e.key % colors.length],
                             title: '${pct.toStringAsFixed(0)}%',
-                            radius: 56,
-                            titleStyle: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12),
+                            radius: 52,
+                            titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                           );
                         }).toList(),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 6,
-                    children: catMap.entries.toList().asMap().entries.map((e) {
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 10,
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: colors[e.key % colors.length],
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text('${e.value.key} (${fmt.format(e.value.value)})',
-                              style: const TextStyle(fontSize: 12)),
-                        ],
-                      );
-                    }).toList(),
-                  ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 12),
-        ],
-        const Text('أرصدة جيوب الأسرة',
+        const SizedBox(height: 12),
+        const Text('أفراد الأسرة وأرصدة الجيوب',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        ..._profiles.map((p) {
-          final pocket = (p['pocket_balance'] as num).toDouble();
-          return Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: AppTheme.indigo.withValues(alpha: 0.2),
-                child: Text(
-                  (p['full_name'] as String).characters.first,
-                  style: const TextStyle(
-                      color: AppTheme.indigo, fontWeight: FontWeight.w900),
+        const SizedBox(height: 6),
+        ..._profiles.map((p) => Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: AppTheme.skySoft,
+                  child: Text(
+                    (p['full_name'] as String).characters.first,
+                    style: const TextStyle(color: AppTheme.sky, fontWeight: FontWeight.w900),
+                  ),
                 ),
+                title: Text(p['full_name'] ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('آخر تسجيل: ${p['last_logged_date'] ?? 'لسه مسجلش'}',
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted)),
+                trailing: Text('${fmt.format(p['pocket_balance'])} ج',
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: AppTheme.primary)),
+                onTap: () {
+                  setState(() => _selectedUserId = p['id'] as String);
+                  _tabs.animateTo(1);
+                  _loadAll();
+                },
               ),
-              title: Text(p['full_name'] ?? '',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(
-                'آخر تسجيل: ${p['last_logged_date'] ?? 'لسه مسجلش'}',
-                style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
-              ),
-              trailing: Text(
-                '${fmt.format(pocket)} ج.م',
-                style: const TextStyle(
-                    fontWeight: FontWeight.w900, color: AppTheme.gold),
-              ),
-              onTap: () {
-                setState(() => _selectedUserId = p['id'] as String);
-                _tabs.animateTo(1);
-                _loadAll();
-              },
-            ),
-          );
-        }),
+            )),
       ],
     );
   }
@@ -328,27 +317,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         ..._transactions.map((tx) {
-          final type = tx['type'] as String;
-          final amount = (tx['amount'] as num).toDouble();
-          final catName = tx['categories']?['name_ar'] as String?;
+          final cat = tx['categories']?['name_ar'] as String?;
           return Card(
             child: ListTile(
-              title: Text(
-                '${tx['person_name']} — ${_typeLabel(type)}',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-              ),
-              subtitle: Text(
-                '${catName != null ? '$catName • ' : ''}${tx['note'] ?? ''} (${tx['tx_date']})',
-                style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
-              ),
-              trailing: Text(
-                '${fmt.format(amount)} ج',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  color: _typeColor(type),
-                ),
+              title: Text('${tx['person_name']} — ${tx['type']}'),
+              subtitle: Text('${cat != null ? '$cat • ' : ''}${tx['note'] ?? ''} (${tx['tx_date']})'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${fmt.format(tx['amount'])} ج',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.coral, size: 20),
+                    onPressed: () async {
+                      await VaultService.deleteTransactionSafe(tx['id'] as String);
+                      _loadAll();
+                    },
+                  ),
+                ],
               ),
             ),
           );
@@ -369,21 +357,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         final diff = (r['difference'] as num).toDouble();
         return Card(
           child: ListTile(
-            title: Text(
-              'جرد: ${r['person_name']}',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            subtitle: Text(
-              'المسجل: ${fmt.format(r['expected_balance'])} | الفعلي: ${fmt.format(r['actual_pocket_balance'])}\n${r['note'] ?? ''}',
-              style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-            ),
+            title: Text('جرد: ${r['person_name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('المسجل: ${fmt.format(r['expected_balance'])} | الفعلي: ${fmt.format(r['actual_pocket_balance'])}
+${r['note'] ?? ''}'),
             isThreeLine: true,
             trailing: Text(
               diff == 0 ? 'مظبوط' : 'فرق ${fmt.format(diff.abs())} ج',
               style: TextStyle(
-                fontWeight: FontWeight.w900,
-                color: diff == 0 ? AppTheme.primary : AppTheme.danger,
-              ),
+                  fontWeight: FontWeight.w900,
+                  color: diff == 0 ? AppTheme.primary : AppTheme.coral),
             ),
           ),
         );
@@ -391,65 +373,52 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     );
   }
 
-  Widget _buildAuditTab() {
-    if (_auditLogs.isEmpty) {
-      return const Center(child: Text('لا توجد تعديلات أو حذف — السجل نظيف'));
-    }
-    return ListView.builder(
+  Widget _buildBillsBucketsTab(NumberFormat fmt) {
+    return ListView(
       padding: const EdgeInsets.all(16),
-      itemCount: _auditLogs.length,
-      itemBuilder: (_, i) {
-        final log = _auditLogs[i];
-        return Card(
-          child: ListTile(
-            leading: Icon(
-              log['action'] == 'DELETE'
-                  ? Icons.delete_forever_rounded
-                  : Icons.edit_rounded,
-              color: AppTheme.danger,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('الالتزامات الثابتة الشهرية',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            TextButton.icon(onPressed: _addBillDialog, icon: const Icon(Icons.add), label: const Text('إضافة')),
+          ],
+        ),
+        ..._bills.map((b) => Card(
+              child: ListTile(
+                title: Text(b['title'] ?? ''),
+                subtitle: Text('يوم الاستحقاق: ${b['due_day']}'),
+                trailing: Text('${fmt.format(b['amount'])} ج',
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: AppTheme.coral)),
+              ),
+            )),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('الحصّالات / الأهداف المحجوزة',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            TextButton.icon(onPressed: _addBucketDialog, icon: const Icon(Icons.add), label: const Text('إضافة')),
+          ],
+        ),
+        ..._buckets.map((bk) {
+          final target = (bk['target_amount'] as num).toDouble();
+          final resv = (bk['reserved_amount'] as num).toDouble();
+          return Card(
+            child: ListTile(
+              title: Text(bk['title'] ?? ''),
+              subtitle: LinearProgressIndicator(
+                value: target > 0 ? (resv / target).clamp(0, 1) : 0,
+                backgroundColor: AppTheme.surfaceSoft,
+                color: AppTheme.primary,
+              ),
+              trailing: Text('${fmt.format(resv)} / ${fmt.format(target)} ج',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
             ),
-            title: Text('عملية: ${log['action']}'),
-            subtitle: Text(
-              'قديم: ${log['old_data']?['amount']} — جديد: ${log['new_data']?['amount'] ?? 'محذوف'}',
-              style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-            ),
-          ),
-        );
-      },
+          );
+        }),
+      ],
     );
-  }
-
-  String _typeLabel(String t) {
-    switch (t) {
-      case 'deposit':
-        return 'إيداع للخزنة';
-      case 'withdraw':
-        return 'سحب للجيب';
-      case 'expense':
-        return 'مصروف';
-      case 'return_to_vault':
-        return 'إرجاع للخزنة';
-      case 'reconcile_diff':
-        return 'فرق جرد';
-      case 'zero_spend':
-        return 'مفيش مصاريف اليوم';
-      default:
-        return t;
-    }
-  }
-
-  Color _typeColor(String t) {
-    switch (t) {
-      case 'deposit':
-      case 'return_to_vault':
-        return AppTheme.primary;
-      case 'withdraw':
-        return AppTheme.gold;
-      case 'expense':
-      case 'reconcile_diff':
-        return AppTheme.danger;
-      default:
-        return AppTheme.textMuted;
-    }
   }
 }
