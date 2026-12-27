@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../core/error_ar.dart';
 import '../core/theme.dart';
+import '../services/pdf_report_service.dart';
+import '../services/sound_service.dart';
 import '../services/vault_service.dart';
 
 /// شاشة جرد الخزنة الشامل لفترة محددة (من تاريخ إلى تاريخ) — للأدمن فقط
@@ -17,6 +19,7 @@ class _VaultAuditScreenState extends State<VaultAuditScreen> {
   DateTime _from = DateTime.now().subtract(const Duration(days: 30));
   DateTime _to = DateTime.now();
   bool _loading = true;
+  bool _exportingPdf = false;
   Map<String, dynamic>? _audit;
   List<Map<String, dynamic>> _txs = [];
 
@@ -69,6 +72,30 @@ class _VaultAuditScreenState extends State<VaultAuditScreen> {
     _load();
   }
 
+
+  Future<void> _exportPdf() async {
+    if (_audit == null) return;
+    setState(() => _exportingPdf = true);
+    SoundService.playTap();
+    try {
+      await PdfReportService.shareDetailedReport(
+        title: 'جرد الخزنة الشامل',
+        from: _from,
+        to: _to,
+        transactions: _txs,
+        vaultAudit: _audit,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(formatArabicError(e)), backgroundColor: AppTheme.coral),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exportingPdf = false);
+    }
+  }
+
   void _copyReport() {
     if (_audit == null) return;
     final fmt = NumberFormat('#,##0.##', 'en_US');
@@ -105,6 +132,13 @@ class _VaultAuditScreenState extends State<VaultAuditScreen> {
       appBar: AppBar(
         title: const Text('جرد الخزنة الشامل'),
         actions: [
+          IconButton(
+            tooltip: 'تصدير PDF يوم بيوم',
+            icon: _exportingPdf
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.picture_as_pdf_rounded, color: AppTheme.coral),
+            onPressed: _exportingPdf ? null : _exportPdf,
+          ),
           IconButton(
             tooltip: 'نسخ التقرير',
             icon: const Icon(Icons.copy_all_rounded, color: AppTheme.primary),

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../core/error_ar.dart';
 import '../core/theme.dart';
 import '../services/vault_service.dart';
+import 'member_report_screen.dart';
 import 'vault_audit_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -275,11 +276,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     style: const TextStyle(fontSize: 12, color: AppTheme.textMuted)),
                 trailing: Text('${fmt.format(p['pocket_balance'])} ج',
                     style: const TextStyle(fontWeight: FontWeight.w900, color: AppTheme.primary)),
-                onTap: () {
-                  setState(() => _selectedUserId = p['id'] as String);
-                  _tabs.animateTo(1);
-                  _loadAll();
-                },
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MemberReportScreen(member: p),
+                  ),
+                ),
               ),
             )),
       ],
