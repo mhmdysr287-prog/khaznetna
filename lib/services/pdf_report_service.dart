@@ -44,7 +44,7 @@ class PdfReportService {
   }) async {
     final regData = await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
     final boldData = await rootBundle.load('assets/fonts/Cairo-Bold.ttf');
-    final bytes = await compute(_buildPdfBytes, <String, dynamic>{
+    final args = <String, dynamic>{
       'title': title,
       'from': from.toIso8601String(),
       'to': to.toIso8601String(),
@@ -54,11 +54,23 @@ class PdfReportService {
       'memberPocketNow': memberPocketNow,
       'fontRegular': regData.buffer.asUint8List(),
       'fontBold': boldData.buffer.asUint8List(),
-    });
+    };
+    final bytes = await _buildBytesSafely(args);
     final df = DateFormat('yyyy/MM/dd');
     final safeName =
         'khaznetna_${df.format(from).replaceAll('/', '-')}_to_${df.format(to).replaceAll('/', '-')}.pdf';
     await Printing.sharePdf(bytes: bytes, filename: safeName);
+  }
+}
+
+/// يحاول يبني الـPDF في isolate خلفي، ولو الـisolate اتأخر أو فشل يبني على الـmain isolate
+/// عشان التصدير مايعلّقش أبدًا على أجهزة قديمة.
+Future<Uint8List> _buildBytesSafely(Map<String, dynamic> args) async {
+  try {
+    return await compute(_buildPdfBytes, args)
+        .timeout(const Duration(seconds: 12));
+  } catch (_) {
+    return await _buildPdfBytes(args);
   }
 }
 
