@@ -26,8 +26,8 @@ class NotificationService {
 
     await _plugin.zonedSchedule(
       1001,
-      'تذكير من خزنتنا',
-      'أخدت أو صرفت حاجة النهاردة؟ سجّلها في 5 ثواني أو اضغط "مفيش مصاريف".',
+      'تذكير لطيف من خزنتنا',
+      'أخدت أو صرفت حاجة النهاردة؟ سجّلها في ثواني أو اضغط مفيش مصاريف.',
       scheduled,
       const NotificationDetails(
         android: AndroidNotificationDetails(
@@ -42,23 +42,6 @@ class NotificationService {
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
       matchDateTimeComponents: DateTimeComponents.time,
-    );
-  }
-
-  static Future<void> showMissedDayAlert(String missedDateText) async {
-    await _plugin.show(
-      1002,
-      'يوم ناقص لم يُسجّل!',
-      'يوم $missedDateText متمش التسجيل في خزنتنا — أخدت أو صرفت حاجة؟',
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'khaznetna_missed',
-          'تنبيهات الأيام الناقصة',
-          channelDescription: 'تنبيه عند مرور يوم بدون تسجيل',
-          importance: Importance.max,
-          priority: Priority.high,
-        ),
-      ),
     );
   }
 }

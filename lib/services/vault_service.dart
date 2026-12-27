@@ -2,38 +2,31 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class VaultService {
   static SupabaseClient get _db => Supabase.instance.client;
-
   static User? get currentUser => _db.auth.currentUser;
 
   static Future<AuthResponse> signUp({
     required String email,
     required String password,
     required String fullName,
-  }) {
-    return _db.auth.signUp(
-      email: email.trim(),
-      password: password,
-      data: {'full_name': fullName.trim()},
-    );
-  }
+  }) =>
+      _db.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: {'full_name': fullName.trim()},
+      );
 
   static Future<AuthResponse> signIn({
     required String email,
     required String password,
-  }) {
-    return _db.auth.signInWithPassword(
-      email: email.trim(),
-      password: password,
-    );
-  }
+  }) =>
+      _db.auth.signInWithPassword(email: email.trim(), password: password);
 
   static Future<void> signOut() => _db.auth.signOut();
 
   static Future<Map<String, dynamic>?> getMyProfile() async {
     final uid = currentUser?.id;
     if (uid == null) return null;
-    final res = await _db.from('profiles').select().eq('id', uid).maybeSingle();
-    return res;
+    return await _db.from('profiles').select().eq('id', uid).maybeSingle();
   }
 
   static Future<double> getVaultBalance() async {
@@ -42,12 +35,38 @@ class VaultService {
   }
 
   static Future<List<Map<String, dynamic>>> getCategories() async {
-    final res = await _db
-        .from('categories')
-        .select()
-        .order('sort_order', ascending: true);
+    final res = await _db.from('categories').select().order('sort_order');
     return List<Map<String, dynamic>>.from(res);
   }
+
+  static Future<List<Map<String, dynamic>>> getFamilyNames() async {
+    final res = await _db.rpc('list_family_names');
+    return List<Map<String, dynamic>>.from(res as List);
+  }
+
+  static Future<List<Map<String, dynamic>>> getBills() async {
+    final res = await _db.from('recurring_bills').select().eq('is_active', true);
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  static Future<void> addBill(String title, double amount, int dueDay) =>
+      _db.from('recurring_bills').insert({
+        'title': title,
+        'amount': amount,
+        'due_day': dueDay,
+      });
+
+  static Future<List<Map<String, dynamic>>> getBuckets() async {
+    final res = await _db.from('savings_buckets').select();
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  static Future<void> addBucket(String title, double target, double reserved) =>
+      _db.from('savings_buckets').insert({
+        'title': title,
+        'target_amount': target,
+        'reserved_amount': reserved,
+      });
 
   static Future<Map<String, dynamic>> performTransaction({
     required String type,
@@ -56,10 +75,7 @@ class VaultService {
     String? note,
     DateTime? txDate,
   }) async {
-    final dateStr = txDate != null
-        ? txDate.toIso8601String().split('T').first
-        : DateTime.now().toIso8601String().split('T').first;
-
+    final dateStr = (txDate ?? DateTime.now()).toIso8601String().split('T').first;
     final res = await _db.rpc('perform_transaction', params: {
       'p_type': type,
       'p_amount': amount,
@@ -68,6 +84,18 @@ class VaultService {
       'p_tx_date': dateStr,
     });
     return Map<String, dynamic>.from(res as Map);
+  }
+
+  static Future<void> transferBetweenPockets({
+    required String toUserId,
+    required double amount,
+    String note = 'تحويل بين فردين',
+  }) async {
+    await _db.rpc('transfer_between_pockets', params: {
+      'p_to_user_id': toUserId,
+      'p_amount': amount,
+      'p_note': note,
+    });
   }
 
   static Future<Map<String, dynamic>> performReconciliation({
@@ -91,32 +119,46 @@ class VaultService {
         .select('*, categories(name_ar, color_hex)')
         .eq('user_id', uid)
         .order('created_at', ascending: false)
-        .limit(80);
+        .limit(120);
     return List<Map<String, dynamic>>.from(res);
   }
 
-  // ---- Admin-Only Queries (enforced by PostgreSQL RLS) ----
+  // ---- Admin Only ----
   static Future<List<Map<String, dynamic>>> getAllProfiles() async {
-    final res = await _db
-        .from('profiles')
-        .select()
-        .order('role', ascending: true)
-        .order('full_name', ascending: true);
+    final res = await _db.from('profiles').select().order('full_name');
     return List<Map<String, dynamic>>.from(res);
   }
 
-  static Future<List<Map<String, dynamic>>> getAllTransactions({
-    String? userId,
-  }) async {
-    var query = _db
-        .from('transactions')
-        .select('*, categories(name_ar, color_hex)');
-    if (userId != null) {
-      query = query.eq('user_id', userId);
-    }
-    final res = await query.order('created_at', ascending: false).limit(250);
+  static Future<List<Map<String, dynamic>>> getAllTransactions({String? userId}) async {
+    var q = _db.from('transactions').select('*, categories(name_ar, color_hex)');
+    if (userId != null) q = q.eq('user_id', userId);
+    final res = await q.order('created_at', ascending: false).limit(300);
     return List<Map<String, dynamic>>.from(res);
   }
+
+  static Future<List<Map<String, dynamic>>> getTransactionsInRange(
+      DateTime from, DateTime to) async {
+    final f = from.toIso8601String().split('T').first;
+    final t = to.toIso8601String().split('T').first;
+    final res = await _db
+        .from('transactions')
+        .select('*, categories(name_ar, color_hex)')
+        .gte('tx_date', f)
+        .lte('tx_date', t)
+        .order('tx_date', ascending: false)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(res);
+  }
+
+  static Future<Map<String, dynamic>> getVaultAudit(DateTime from, DateTime to) async {
+    final f = from.toIso8601String().split('T').first;
+    final t = to.toIso8601String().split('T').first;
+    final res = await _db.rpc('get_vault_audit', params: {'p_from': f, 'p_to': t});
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  static Future<void> deleteTransactionSafe(String id) =>
+      _db.rpc('delete_transaction_safe', params: {'p_tx_id': id});
 
   static Future<List<Map<String, dynamic>>> getAllReconciliations() async {
     final res = await _db
