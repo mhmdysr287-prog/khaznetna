@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/barakah_texts.dart';
 import '../core/error_ar.dart';
 import '../core/theme.dart';
 import '../services/notification_service.dart';
@@ -29,6 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> _family = [];
   bool _loading = true;
   int _pulseTrigger = 0;
+  int _duaIndex = 0;
 
   @override
   void initState() {
@@ -433,6 +435,38 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () {
+                      SoundService.playTap();
+                      setState(() => _duaIndex = (_duaIndex + 1) % BarakahTexts.items.length);
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.honeySoft,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppTheme.honey.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.auto_awesome_rounded, color: AppTheme.honey, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              BarakahTexts.items[_duaIndex],
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.textMain,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   _buildWeekStrip(),
                   const SizedBox(height: 10),
                   Vault3DWidget(
