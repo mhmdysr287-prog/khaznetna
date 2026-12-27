@@ -65,29 +65,9 @@ class SoundService {
     await _play('dua_opening.mp3');
   }
 
-  // الأصوات الخمسة الجديدة (mp3) — بتشتغل بعد نجاح العملية فقط
+  // صوت الإيداع (mp3) — بيشتغل بعد نجاح الإيداع فقط
   static Future<void> playEda3() async {
     HapticFeedback.heavyImpact();
     await _play('eda3.mp3');
-  }
-
-  static Future<void> playSalfa() async {
-    HapticFeedback.mediumImpact();
-    await _play('salfa.mp3');
-  }
-
-  static Future<void> playSahb() async {
-    HapticFeedback.mediumImpact();
-    await _play('sahb.mp3');
-  }
-
-  static Future<void> playBaqi() async {
-    HapticFeedback.lightImpact();
-    await _play('baqi.mp3');
-  }
-
-  static Future<void> playMasrafi() async {
-    HapticFeedback.lightImpact();
-    await _play('masrafi.mp3');
   }
 }
