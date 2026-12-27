@@ -150,6 +150,22 @@ class VaultService {
     return List<Map<String, dynamic>>.from(res);
   }
 
+
+  static Future<List<Map<String, dynamic>>> getMemberTransactionsInRange(
+      String userId, DateTime from, DateTime to) async {
+    final f = from.toIso8601String().split('T').first;
+    final t = to.toIso8601String().split('T').first;
+    final res = await _db
+        .from('transactions')
+        .select('*, categories(name_ar, color_hex)')
+        .eq('user_id', userId)
+        .gte('tx_date', f)
+        .lte('tx_date', t)
+        .order('tx_date', ascending: false)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(res);
+  }
+
   static Future<Map<String, dynamic>> getVaultAudit(DateTime from, DateTime to) async {
     final f = from.toIso8601String().split('T').first;
     final t = to.toIso8601String().split('T').first;

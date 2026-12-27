@@ -1,0 +1,264 @@
+import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+
+/// خدمة إنشاء تقارير PDF عربية احترافية ومنسقة يوم بيوم
+class PdfReportService {
+  static String _typeLabel(String t) {
+    switch (t) {
+      case 'deposit':
+        return 'إيداع للخزنة';
+      case 'withdraw':
+        return 'سحب للجيب';
+      case 'expense':
+        return 'مصروف';
+      case 'return_to_vault':
+        return 'إرجاع للخزنة';
+      case 'reconcile_diff':
+        return 'فرق جرد';
+      case 'transfer_in':
+        return 'تحويل وارد';
+      case 'transfer_out':
+        return 'تحويل صادر';
+      case 'zero_spend':
+        return 'بدون مصاريف';
+      default:
+        return t;
+    }
+  }
+
+  /// يبني ويفتح نافذة معاينة/مشاركة/حفظ ملف PDF مفصل يوم بيوم
+  static Future<void> shareDetailedReport({
+    required String title,
+    required DateTime from,
+    required DateTime to,
+    required List<Map<String, dynamic>> transactions,
+    Map<String, dynamic>? vaultAudit,
+    String? memberName,
+    double? memberPocketNow,
+  }) async {
+    final fontRegular = await PdfGoogleFonts.cairoRegular();
+    final fontBold = await PdfGoogleFonts.cairoBold();
+    final df = DateFormat('yyyy/MM/dd');
+    final fmt = NumberFormat('#,##0.##', 'en_US');
+
+    final primary = PdfColor.fromHex('#3E8E68');
+    final softBg = PdfColor.fromHex('#F0F5F1');
+    final border = PdfColor.fromHex('#D3E0D6');
+    final textDark = PdfColor.fromHex('#1F2E26');
+    final coral = PdfColor.fromHex('#D96459');
+
+    // Group transactions by date (tx_date)
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final tx in transactions) {
+      final dateKey = (tx['tx_date'] ?? '').toString();
+      grouped.putIfAbsent(dateKey, () => []).add(tx);
+    }
+    final sortedDays = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+
+    double totalDeposits = 0, totalWithdraw = 0, totalExpense = 0, totalReturn = 0;
+    for (final tx in transactions) {
+      final amt = (tx['amount'] as num?)?.toDouble() ?? 0;
+      switch (tx['type']) {
+        case 'deposit':
+          totalDeposits += amt;
+          break;
+        case 'withdraw':
+          totalWithdraw += amt;
+          break;
+        case 'expense':
+        case 'reconcile_diff':
+          totalExpense += amt;
+          break;
+        case 'return_to_vault':
+          totalReturn += amt;
+          break;
+      }
+    }
+
+    final doc = pw.Document(
+      theme: pw.ThemeData.withFont(base: fontRegular, bold: fontBold),
+    );
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        textDirection: pw.TextDirection.rtl,
+        margin: const pw.EdgeInsets.all(24),
+        header: (ctx) => pw.Container(
+          padding: const pw.EdgeInsets.only(bottom: 10),
+          decoration: pw.BoxDecoration(
+            border: pw.Border(bottom: pw.BorderSide(color: primary, width: 1.5)),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    'خزنتنا — $title',
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                      color: primary,
+                    ),
+                  ),
+                  pw.Text(
+                    'الفترة: من ${df.format(from)} إلى ${df.format(to)}',
+                    style: pw.TextStyle(fontSize: 10, color: textDark),
+                  ),
+                ],
+              ),
+              pw.Text(
+                'تاريخ الإصدار: ${df.format(DateTime.now())}',
+                style: pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+              ),
+            ],
+          ),
+        ),
+        footer: (ctx) => pw.Align(
+          alignment: pw.Alignment.centerLeft,
+          child: pw.Text(
+            'صفحة ${ctx.pageNumber} من ${ctx.pagesCount} — تقرير خزنتنا',
+            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
+          ),
+        ),
+        build: (ctx) => [
+          pw.SizedBox(height: 10),
+          // Summary Box
+          pw.Container(
+            padding: const pw.EdgeInsets.all(12),
+            decoration: pw.BoxDecoration(
+              color: softBg,
+              borderRadius: pw.BorderRadius.circular(10),
+              border: pw.Border.all(color: border),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  memberName != null ? 'ملخص حساب: $memberName' : 'ملخص الخزنة الكامل للفترة',
+                  style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: primary),
+                ),
+                pw.SizedBox(height: 6),
+                pw.Wrap(
+                  spacing: 18,
+                  runSpacing: 6,
+                  children: [
+                    if (memberName == null)
+                      pw.Text('الإيداعات للخزنة: ${fmt.format(totalDeposits)} ج.م', style: const pw.TextStyle(fontSize: 10)),
+                    pw.Text('المسحوب للجيوب: ${fmt.format(totalWithdraw)} ج.م', style: const pw.TextStyle(fontSize: 10)),
+                    pw.Text('إجمالي المصاريف: ${fmt.format(totalExpense)} ج.م',
+                        style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: coral)),
+                    pw.Text('المرتجع للخزنة: ${fmt.format(totalReturn)} ج.م', style: const pw.TextStyle(fontSize: 10)),
+                    if (vaultAudit != null) ...[
+                      pw.Text('المفروض في الخزنة الآن: ${fmt.format(vaultAudit['vault_now'])} ج.م',
+                          style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: primary)),
+                      pw.Text('المفروض في جيوب الأفراد: ${fmt.format(vaultAudit['pockets_now'])} ج.م',
+                          style: const pw.TextStyle(fontSize: 10)),
+                    ],
+                    if (memberPocketNow != null)
+                      pw.Text('المتبقي في جيبه الآن: ${fmt.format(memberPocketNow)} ج.م',
+                          style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: primary)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // Per-Person Breakdown (only in full vault report)
+          if (vaultAudit != null && (vaultAudit['by_person'] as List).isNotEmpty) ...[
+            pw.SizedBox(height: 14),
+            pw.Text('ملخص كل فرد في الفترة',
+                style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: textDark)),
+            pw.SizedBox(height: 6),
+            pw.TableHelper.fromTextArray(
+              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 10),
+              headerDecoration: pw.BoxDecoration(color: primary),
+              cellStyle: const pw.TextStyle(fontSize: 9.5),
+              border: pw.TableBorder.all(color: border, width: 0.5),
+              cellAlignment: pw.Alignment.centerRight,
+              headers: ['الاسم', 'سحب', 'صرف', 'رجّع', 'المتبقي بجيبه الآن'],
+              data: (vaultAudit['by_person'] as List)
+                  .map((p) => [
+                        (p['full_name'] ?? '').toString(),
+                        '${fmt.format(p['withdrawn'])} ج',
+                        '${fmt.format(p['spent'])} ج',
+                        '${fmt.format(p['returned'])} ج',
+                        '${fmt.format(p['current_pocket'])} ج',
+                      ])
+                  .toList(),
+            ),
+          ],
+
+          // Day-by-Day Separated Tables
+          pw.SizedBox(height: 16),
+          pw.Text('التفاصيل اليومية (كل يوم منفصل)',
+              style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: textDark)),
+          pw.SizedBox(height: 6),
+          if (sortedDays.isEmpty)
+            pw.Text('لا توجد عمليات مسجلة في هذه الفترة.', style: const pw.TextStyle(fontSize: 10))
+          else
+            ...sortedDays.map((day) {
+              final list = grouped[day]!;
+              final daySpent = list
+                  .where((t) => t['type'] == 'expense' || t['type'] == 'reconcile_diff')
+                  .fold<double>(0, (s, t) => s + ((t['amount'] as num?)?.toDouble() ?? 0));
+
+              return pw.Container(
+                margin: const pw.EdgeInsets.only(bottom: 12),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Container(
+                      width: double.infinity,
+                      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: pw.BoxDecoration(
+                        color: softBg,
+                        borderRadius: const pw.BorderRadius.vertical(top: pw.Radius.circular(6)),
+                        border: pw.Border.all(color: border, width: 0.6),
+                      ),
+                      child: pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Text('يوم: $day',
+                              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10.5, color: primary)),
+                          pw.Text('صرف اليوم: ${fmt.format(daySpent)} ج.م',
+                              style: pw.TextStyle(fontSize: 9.5, color: coral, fontWeight: pw.FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                    pw.TableHelper.fromTextArray(
+                      headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9, color: textDark),
+                      headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                      cellStyle: const pw.TextStyle(fontSize: 9),
+                      border: pw.TableBorder.all(color: border, width: 0.5),
+                      cellAlignment: pw.Alignment.centerRight,
+                      headers: ['الشخص', 'نوع العملية', 'التصنيف', 'الملاحظة', 'المبلغ'],
+                      data: list.map((tx) {
+                        final cat = tx['categories']?['name_ar']?.toString() ?? '—';
+                        final note = (tx['note'] ?? '').toString().trim();
+                        return [
+                          (tx['person_name'] ?? '').toString(),
+                          _typeLabel((tx['type'] ?? '').toString()),
+                          cat,
+                          note.isEmpty ? '—' : note,
+                          '${fmt.format(tx['amount'] ?? 0)} ج',
+                        ];
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+
+    final bytes = await doc.save();
+    final safeName = 'khaznetna_${df.format(from).replaceAll('/', '-')}_to_${df.format(to).replaceAll('/', '-')}.pdf';
+    await Printing.sharePdf(bytes: bytes, filename: safeName);
+  }
+}
